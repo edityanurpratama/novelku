@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Novelku</title>
+<meta name="claude:search" content="Aplikasi catatan untuk menyimpan cerita atau novel. Tempel teks Markdown (*miring*, **tebal**, *** sebagai pembatas), lalu simpan per bab dalam beberapa cerita seperti buku. Ada tombol bab sebelumnya dan berikutnya, mode baca dan edit, serta cadangan. Mirip Notion atau Obsidian versi sederhana.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf7f2;--panel:#f1ece3;--text:#2b2620;--muted:#7a7164;--line:#ddd4c4;--accent:#8a4b2a;--accent-t:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1814;--panel:#23201b;--text:#e9e3d8;--muted:#9b9285;--line:#383329;--accent:#d49b73;--accent-t:#1a1814;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1a1814;--panel:#23201b;--text:#e9e3d8;--muted:#9b9285;--line:#383329;--accent:#d49b73;--accent-t:#1a1814;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{display:grid;grid-template-columns:290px 1fr;height:100%}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+main{overflow-y:auto;padding:18px 22px 60px}
+h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:transparent;border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+select,input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.ch{display:block;width:100%;text-align:left;border:0;border-radius:8px;padding:9px 10px}
+.ch.on{background:var(--accent);color:var(--accent-t)}
+.ch:not(.on):hover{background:var(--line)}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.bar .sp{flex:1}
+#menu{display:none}
+.page{max-width:680px;margin:0 auto}
+.page h1{font-family:Georgia,"Times New Roman",serif;font-size:1.7rem;margin:.2em 0 .8em}
+.read{font-family:Georgia,"Times New Roman",serif;font-size:1.1rem;line-height:1.8}
+.read p{margin:0 0 1em}
+.read hr{border:0;text-align:center;margin:1.6em 0}
+.read hr::before{content:"* * *";color:var(--muted);letter-spacing:.4em}
+.read h1,.read h2,.read h3{font-family:Georgia,serif;text-transform:none;letter-spacing:0;color:var(--text);margin:1.2em 0 .5em;font-size:1.3rem}
+textarea{width:100%;min-height:60vh;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:.95rem;line-height:1.6;resize:vertical}
+.nav{display:flex;justify-content:space-between;margin-top:30px;gap:8px}
+.muted{color:var(--muted);font-size:.9rem}
+@media(max-width:760px){
+#app{grid-template-columns:1fr}
+aside{position:fixed;inset:0 20% 0 0;z-index:5;transform:translateX(-100%);transition:transform .2s;padding-top:calc(14px + env(safe-area-inset-top,0px))}
+aside.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.4)}
+#menu{display:inline-block}
+main{padding:14px 14px 60px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="side">
+  <h2>Cerita</h2>
+  <select id="bookSel"></select>
+  <div class="row"><button id="newBook">+ Cerita</button><button id="renBook">Ganti nama</button><button id="delBook">Hapus</button></div>
+  <h2>Bab</h2>
+  <div id="list"></div>
+  <button class="pri" id="newCh">+ Bab baru</button>
+  <h2>Cadangan</h2>
+  <div class="row"><button id="bk">Cadangkan</button><button id="rs">Pulihkan</button></div>
+  <button id="theme">Ganti tema</button>
+  <p class="muted">Data tersimpan di browser perangkat ini. Rutin buat cadangan ya.</p>
+</aside>
+<main id="main"></main>
+</div>
+<script>
+var KEY='novelku-v1',S=null,mode='read',armed=null;
+function uid(){return Math.random().toString(36).slice(2,9)}
+function load(){try{var r=localStorage.getItem(KEY);if(r){S=JSON.parse(r)}}catch(e){}
+ if(!S||!S.books||!S.books.length){var c=uid();S={books:[{id:uid(),name:'Cerita pertama',chapters:[{id:c,title:'Bab 1',text:'Tempel ceritamu di sini.\n\n*miring*, **tebal**, ***tebal miring***\n\n***\n\nPembatas di atas muncul sebagai garis hias.'}]}],bookId:null,chapId:c};S.bookId=S.books[0].id}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function book(){return S.books.find(function(b){return b.id===S.bookId})||S.books[0]}
+function chap(){var b=book();return b.chapters.find(function(c){return c.id===S.chapId})||b.chapters[0]||null}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function inl(s){return s.replace(/\*\*\*(.+?)\*\*\*/g,'<strong><em>$1</em></strong>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/_(.+?)_/g,'<em>$1</em>')}
+function md(t){var out=[],p=[];function fl(){if(p.length){out.push('<p>'+inl(p.join('<br>'))+'</p>');p=[]}}
+ esc(t).split(/\r?\n/).forEach(function(l){
+  if(/^\s*([*\-_])(\s*\1){2,}\s*$/.test(l)){fl();out.push('<hr>');return}
+  var h=l.match(/^(#{1,3})\s+(.*)/);if(h){fl();out.push('<h'+h[1].length+'>'+inl(h[2])+'</h'+h[1].length+'>');return}
+  if(!l.trim()){fl();return}
+  p.push(l)});
+ fl();return out.join('')}
+function $(i){return document.getElementById(i)}
+function render(){
+ var b=book();S.bookId=b.id;var c=chap();if(c)S.chapId=c.id;
+ $('bookSel').innerHTML=S.books.map(function(x){return '<option value="'+x.id+'"'+(x.id===b.id?' selected':'')+'>'+esc(x.name)+'</option>'}).join('');
+ $('list').innerHTML=b.chapters.map(function(x,i){return '<button class="ch'+(c&&x.id===c.id?' on':'')+'" data-id="'+x.id+'">'+(i+1)+'. '+esc(x.title||'(tanpa judul)')+'</button>'}).join('')||'<p class="muted">Belum ada bab.</p>';
+ var m=$('main');
+ if(!c){m.innerHTML='<div class="bar"><button id="menu">☰ Daftar</button></div><p class="muted">Belum ada bab. Tekan “+ Bab baru”.</p>';bindMenu();return}
+ var i=b.chapters.indexOf(c);
+ var bar='<div class="bar"><button id="menu">☰ Daftar</button><span class="sp"></span><button id="mRead"'+(mode==='read'?' class="pri"':'')+'>Baca</button><button id="mEdit"'+(mode==='edit'?' class="pri"':'')+'>Edit</button></div>';
+ var body;
+ if(mode==='read'){body='<div class="page"><h1>'+esc(c.title)+'</h1><div class="read">'+md(c.text)+'</div><div class="nav"><button id="prev"'+(i<1?' disabled':'')+'>← Sebelumnya</button><button id="next"'+(i>=b.chapters.length-1?' disabled':'')+'>Berikutnya →</button></div></div>'}
+ else{body='<div class="page"><input type="text" id="ttl" placeholder="Judul bab"><p></p><textarea id="txt" placeholder="Tempel teks Markdown di sini"></textarea><div class="row" style="margin-top:10px"><button id="up"'+(i<1?' disabled':'')+'>↑ Naik</button><button id="dn"'+(i>=b.chapters.length-1?' disabled':'')+'>↓ Turun</button><button id="delCh">Hapus bab</button></div></div>'}
+ m.innerHTML=bar+body;bindMenu();
+ $('mRead').onclick=function(){mode='read';render()};$('mEdit').onclick=function(){mode='edit';render()};
+ if(mode==='read'){$('prev').onclick=function(){go(i-1)};$('next').onclick=function(){go(i+1)}}
+ else{$('ttl').value=c.title;$('txt').value=c.text;
+  $('ttl').oninput=function(){c.title=this.value;save();refList()};
+  $('txt').oninput=function(){c.text=this.value;save()};
+  $('up').onclick=function(){mv(i,-1)};$('dn').onclick=function(){mv(i,1)};
+  $('delCh').onclick=function(){two(this,'Yakin hapus?',function(){b.chapters.splice(i,1);S.chapId=null;save();mode='read';render()})}}
+}
+function refList(){var b=book(),c=chap();$('list').innerHTML=b.chapters.map(function(x,i){return '<button class="ch'+(c&&x.id===c.id?' on':'')+'" data-id="'+x.id+'">'+(i+1)+'. '+esc(x.title||'(tanpa judul)')+'</button>'}).join('')}
+function bindMenu(){var m=$('menu');if(m)m.onclick=function(){$('side').classList.toggle('open')}}
+function go(i){var b=book();if(b.chapters[i]){S.chapId=b.chapters[i].id;save();render();$('main').scrollTop=0}}
+function mv(i,d){var a=book().chapters,t=a[i];a[i]=a[i+d];a[i+d]=t;save();render()}
+function two(btn,label,fn){if(armed===btn){armed=null;fn();return}var o=btn.textContent;btn.textContent=label;armed=btn;setTimeout(function(){if(armed===btn){armed=null;btn.textContent=o}},3000)}
+function ask(q,def){var v=prompt?null:null;return null}
+function inlineAsk(label,def,cb){var m=$('main');m.innerHTML='<div class="page"><p>'+label+'</p><input type="text" id="ia" value="'+esc(def||'')+'"><p></p><div class="row"><button class="pri" id="ok">Simpan</button><button id="no">Batal</button></div></div>';
+ $('ia').focus();$('ok').onclick=function(){var v=$('ia').value.trim();if(v)cb(v);render()};$('no').onclick=render;$('side').classList.remove('open')}
+$('bookSel').onchange=function(){S.bookId=this.value;S.chapId=null;save();render()};
+$('list').onclick=function(e){var t=e.target.closest('.ch');if(!t)return;S.chapId=t.dataset.id;mode='read';save();$('side').classList.remove('open');render();$('main').scrollTop=0};
+$('newBook').onclick=function(){inlineAsk('Nama cerita baru','',function(v){var b={id:uid(),name:v,chapters:[]};S.books.push(b);S.bookId=b.id;S.chapId=null;save()})};
+$('renBook').onclick=function(){inlineAsk('Nama baru untuk cerita ini',book().name,function(v){book().name=v;save()})};
+$('delBook').onclick=function(){if(S.books.length<2){this.textContent='Minimal 1 cerita';var t=this;setTimeout(function(){t.textContent='Hapus'},2000);return}
+ two(this,'Yakin?',function(){S.books=S.books.filter(function(x){return x.id!==S.bookId});S.bookId=S.books[0].id;S.chapId=null;save();render()})};
+$('newCh').onclick=function(){var b=book(),c={id:uid(),title:'Bab '+(b.chapters.length+1),text:''};b.chapters.push(c);S.chapId=c.id;mode='edit';save();$('side').classList.remove('open');render()};
+$('bk').onclick=function(){var m=$('main');m.innerHTML='<div class="page"><p>Salin semua teks di bawah, lalu simpan di tempat aman (Catatan, Docs, dll).</p><textarea id="bt" readonly></textarea><p></p><button id="back">Kembali</button></div>';$('bt').value=JSON.stringify({books:S.books});$('bt').onfocus=function(){this.select()};$('back').onclick=render;$('side').classList.remove('open')};
+$('rs').onclick=function(){var m=$('main');m.innerHTML='<div class="page"><p>Tempel teks cadangan di sini. Ini akan <strong>menggantikan</strong> semua data sekarang.</p><textarea id="bt"></textarea><p id="er" class="muted"></p><div class="row"><button class="pri" id="go">Pulihkan</button><button id="back">Batal</button></div></div>';
+ $('back').onclick=render;$('go').onclick=function(){try{var d=JSON.parse($('bt').value);if(!d.books||!d.books.length)throw 0;S={books:d.books,bookId:d.books[0].id,chapId:null};save();mode='read';render()}catch(e){$('er').textContent='Teks cadangan tidak valid.'}};$('side').classList.remove('open')};
+$('theme').onclick=function(){var r=document.documentElement,d=getComputedStyle(r).colorScheme==='dark';r.setAttribute('data-theme',d?'light':'dark')};
+load();render();
+</script>
+</body>
+</html>
