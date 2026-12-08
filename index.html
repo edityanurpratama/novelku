@@ -28,6 +28,7 @@ select,input[type=text]{width:100%;background:var(--bg);border:1px solid var(--l
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .bar .sp{flex:1}
 #menu{display:none}
+.x{display:none}#bd{display:none}
 .page{max-width:680px;margin:0 auto}
 .page h1{font-family:Georgia,"Times New Roman",serif;font-size:1.7rem;margin:.2em 0 .8em}
 .read{font-family:Georgia,"Times New Roman",serif;font-size:1.1rem;line-height:1.8}
@@ -46,6 +47,8 @@ textarea{width:100%;min-height:60vh;background:var(--bg);border:1px solid var(--
 aside{position:fixed;inset:0 20% 0 0;z-index:5;transform:translateX(-100%);transition:transform .2s;padding-top:calc(14px + env(safe-area-inset-top,0px))}
 aside.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.4)}
 #menu{display:inline-block}
+.x{display:block;width:100%}
+aside.open+#bd{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:4}
 main{padding:14px 14px 60px}
 }
 </style>
@@ -53,6 +56,7 @@ main{padding:14px 14px 60px}
 <body>
 <div id="app">
 <aside id="side">
+  <button class="x" id="closeSide">✕ Tutup daftar</button>
   <h2>Cerita</h2>
   <select id="bookSel"></select>
   <div class="row"><button id="newBook">+ Cerita</button><button id="renBook">Ganti nama</button><button id="delBook">Hapus</button></div>
@@ -64,6 +68,7 @@ main{padding:14px 14px 60px}
   <button id="theme">Ganti tema</button>
   <p class="muted">Data tersimpan di browser perangkat ini. Rutin buat cadangan ya.</p>
 </aside>
+<div id="bd"></div>
 <main id="main"></main>
 </div>
 <script>
@@ -123,6 +128,8 @@ $('newCh').onclick=function(){var b=book(),c={id:uid(),title:'Bab '+(b.chapters.
 $('bk').onclick=function(){var m=$('main');m.innerHTML='<div class="page"><p>Salin semua teks di bawah, lalu simpan di tempat aman (Catatan, Docs, dll).</p><textarea id="bt" readonly></textarea><p></p><button id="back">Kembali</button></div>';$('bt').value=JSON.stringify({books:S.books});$('bt').onfocus=function(){this.select()};$('back').onclick=render;$('side').classList.remove('open')};
 $('rs').onclick=function(){var m=$('main');m.innerHTML='<div class="page"><p>Tempel teks cadangan di sini. Ini akan <strong>menggantikan</strong> semua data sekarang.</p><textarea id="bt"></textarea><p id="er" class="muted"></p><div class="row"><button class="pri" id="go">Pulihkan</button><button id="back">Batal</button></div></div>';
  $('back').onclick=render;$('go').onclick=function(){try{var d=JSON.parse($('bt').value);if(!d.books||!d.books.length)throw 0;S={books:d.books,bookId:d.books[0].id,chapId:null};save();mode='read';render()}catch(e){$('er').textContent='Teks cadangan tidak valid.'}};$('side').classList.remove('open')};
+$('closeSide').onclick=$('bd').onclick=function(){$('side').classList.remove('open')};
+var tx=0;$('side').addEventListener('touchstart',function(e){tx=e.touches[0].clientX},{passive:true});$('side').addEventListener('touchend',function(e){if(e.changedTouches[0].clientX-tx<-60)$('side').classList.remove('open')});
 $('theme').onclick=function(){var r=document.documentElement,d=getComputedStyle(r).colorScheme==='dark';r.setAttribute('data-theme',d?'light':'dark')};
 load();render();
 </script>
